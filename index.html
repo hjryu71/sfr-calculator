@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SFR Fuel Pin Temperature Calculator</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg:      #0F1923;
+    --bg2:     #162233;
+    --bg3:     #1C2D3F;
+    --border:  #2A3F54;
+    --text:    #E2EAF0;
+    --muted:   #7A9BB5;
+    --accent:  #3B9EFF;
+    --accent2: #00C9A7;
+    --warn:    #FF6B6B;
+    --gold:    #FFB347;
+    --radius:  10px;
+  }
+  body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', Arial, sans-serif; font-size: 14px; min-height: 100vh; }
+
+  header { background: var(--bg2); border-bottom: 1px solid var(--border); padding: 14px 24px; display: flex; align-items: center; gap: 14px; }
+  header .logo { width: 34px; height: 34px; border-radius: 8px; background: linear-gradient(135deg,#1565C0,#00838F); display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; }
+  header h1 { font-size: 16px; font-weight: 600; color: var(--text); }
+  header p  { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+  .layout { display: grid; grid-template-columns: 280px 1fr; gap: 16px; padding: 16px; max-width: 1200px; margin: 0 auto; }
+
+  .panel { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
+  .panel-title { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 14px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; font-weight: 500; }
+  .field select {
+    width: 100%; background: var(--bg3); border: 1px solid var(--border); border-radius: 7px;
+    color: var(--text); font-size: 13px; padding: 8px 10px; appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%237A9BB5' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 10px center; cursor: pointer;
+  }
+  .field select:focus { outline: none; border-color: var(--accent); }
+
+  .slider-wrap { display: flex; align-items: center; gap: 10px; }
+  .slider-wrap input[type=range] {
+    flex: 1; -webkit-appearance: none; height: 4px; border-radius: 2px;
+    background: var(--border); outline: none; cursor: pointer;
+  }
+  .slider-wrap input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%;
+    background: var(--accent); cursor: pointer; border: 2px solid var(--bg2);
+    box-shadow: 0 0 0 2px rgba(59,158,255,0.3);
+  }
+  .slider-val { font-size: 13px; font-weight: 600; color: var(--accent); min-width: 72px; text-align: right; }
+
+  .results { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); }
+  .results .panel-title { margin-bottom: 10px; }
+  .res-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .res-card { background: var(--bg3); border-radius: 8px; padding: 10px 12px; border: 1px solid var(--border); }
+  .res-card.full { grid-column: 1 / -1; border-color: rgba(59,158,255,0.3); background: rgba(59,158,255,0.07); }
+  .res-label { font-size: 10px; color: var(--muted); margin-bottom: 4px; font-weight: 500; }
+  .res-val { font-size: 16px; font-weight: 700; color: var(--text); }
+  .res-val.center { font-size: 22px; color: var(--accent); }
+  .res-val.hot  { color: #FF6B6B; }
+  .res-val.warm { color: var(--gold); }
+  .res-val.cool { color: var(--accent2); }
+
+  .warn { display: none; background: rgba(255,107,107,0.12); border: 1px solid rgba(255,107,107,0.4); border-radius: 7px; padding: 8px 12px; margin-top: 10px; font-size: 12px; color: var(--warn); font-weight: 500; }
+  .warn.show { display: block; }
+
+  .dT-section { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+  .dT-row { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; font-size: 12px; color: var(--muted); border-bottom: 1px solid rgba(255,255,255,0.04); }
+  .dT-row:last-child { border-bottom: none; }
+  .dT-row .dT-val { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .dT-bar-wrap { flex: 1; margin: 0 10px; height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
+  .dT-bar { height: 100%; border-radius: 2px; transition: width 0.3s; }
+
+  .right-col { display: flex; flex-direction: column; gap: 14px; }
+  .canvas-card { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; }
+  .canvas-title { font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 10px; }
+  canvas { display: block; width: 100%; border-radius: 6px; }
+
+  .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+  .tab { background: none; border: 1px solid var(--border); border-radius: 6px; color: var(--muted); font-size: 12px; padding: 5px 12px; cursor: pointer; transition: all 0.15s; }
+  .tab.active { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+
+  footer { text-align: center; padding: 20px; color: var(--muted); font-size: 11px; border-top: 1px solid var(--border); margin-top: 8px; }
+  footer a { color: var(--accent); text-decoration: none; }
+
+  @media (max-width: 720px) {
+    .layout { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">⚛</div>
+  <div>
+    <h1>SFR Fuel Pin Temperature Calculator</h1>
+    <p>Sodium-cooled Fast Reactor — Radial Temperature Calculator</p>
+  </div>
+</header>
+
+<div class="layout">
+  <!-- LEFT: input panel -->
+  <div>
+    <div class="panel">
+      <div class="panel-title">Input Conditions</div>
+
+      <div class="field">
+        <label>Coolant</label>
+        <select id="sel-cool">
+          <option value="Na">Sodium (Na) — SFR</option>
+          <option value="H2O">Water (H₂O) — LWR/PWR</option>
+          <option value="He">Helium (He) — HTGR</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>Cladding</label>
+        <select id="sel-clad">
+          <option value="SS">Stainless Steel SS316 — k=20 W/mK</option>
+          <option value="Zr">Zircaloy — k=17 W/mK</option>
+          <option value="HT9">Ferritic Steel HT9 — k=28 W/mK</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>Gap / Bond</label>
+        <select id="sel-bond">
+          <option value="He">Helium He-Bond — k=0.25 W/mK</option>
+          <option value="Na">Sodium Na-Bond — k=62 W/mK</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>Fuel Type</label>
+        <select id="sel-fuel">
+          <option value="MOX">MOX Fuel — k=2.5 W/mK</option>
+          <option value="Metal">Metal Fuel — k=15 W/mK</option>
+          <option value="UO2">Uranium Dioxide UO₂ — k=3.0 W/mK</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>Linear Heat Rate  q′</label>
+        <div class="slider-wrap">
+          <input type="range" id="sl-q" min="20" max="500" value="200" step="5">
+          <span class="slider-val"><span id="out-q">200</span> W/cm</span>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Coolant Inlet Temperature T<sub>in</sub></label>
+        <div class="slider-wrap">
+          <input type="range" id="sl-t" min="150" max="650" value="400" step="5">
+          <span class="slider-val"><span id="out-t">400</span> °C</span>
+        </div>
+      </div>
+
+      <!-- results -->
+      <div class="results">
+        <div class="panel-title">Temperature Results</div>
+        <div class="res-grid">
+          <div class="res-card">
+            <div class="res-label">Coolant</div>
+            <div class="res-val cool" id="r-cool">— °C</div>
+          </div>
+          <div class="res-card">
+            <div class="res-label">Cladding OD</div>
+            <div class="res-val" id="r-co">— °C</div>
+          </div>
+          <div class="res-card">
+            <div class="res-label">Cladding ID</div>
+            <div class="res-val" id="r-ci">— °C</div>
+          </div>
+          <div class="res-card">
+            <div class="res-label">Fuel Surface</div>
+            <div class="res-val warm" id="r-fs">— °C</div>
+          </div>
+          <div class="res-card full">
+            <div class="res-label">🔴 Fuel Centerline Temperature (Peak)</div>
+            <div class="res-val center" id="r-fc">— °C</div>
+          </div>
+        </div>
+        <div class="warn" id="warn">⚠ Fuel melting point exceeded!</div>
+
+        <!-- ΔT by layer -->
+        <div class="dT-section">
+          <div style="font-size:11px;color:var(--muted);font-weight:600;margin-bottom:8px;">Temperature Rise by Layer ΔT</div>
+          <div class="dT-row">
+            <span style="width:80px;">Convection</span>
+            <div class="dT-bar-wrap"><div class="dT-bar" id="bar-conv" style="background:#3B9EFF"></div></div>
+            <span class="dT-val" id="dt-conv">—</span>
+          </div>
+          <div class="dT-row">
+            <span style="width:80px;">Cladding</span>
+            <div class="dT-bar-wrap"><div class="dT-bar" id="bar-clad" style="background:#7A9BB5"></div></div>
+            <span class="dT-val" id="dt-clad">—</span>
+          </div>
+          <div class="dT-row">
+            <span style="width:80px;">Bond Gap</span>
+            <div class="dT-bar-wrap"><div class="dT-bar" id="bar-bond" style="background:#FFB347"></div></div>
+            <span class="dT-val" id="dt-bond">—</span>
+          </div>
+          <div class="dT-row">
+            <span style="width:80px;">Fuel Int.</span>
+            <div class="dT-bar-wrap"><div class="dT-bar" id="bar-fuel" style="background:#FF6B6B"></div></div>
+            <span class="dT-val" id="dt-fuel">—</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT: visualization -->
+  <div class="right-col">
+    <!-- cross-section -->
+    <div class="canvas-card">
+      <div class="canvas-title">Fuel Pin Cross-section — Temperature Color Map</div>
+      <canvas id="cv-cross" width="800" height="320"></canvas>
+    </div>
+    <!-- temperature profile -->
+    <div class="canvas-card">
+      <div class="tabs">
+        <button class="tab active" id="tab-radial" onclick="setTab('radial')">Radial Temperature Profile</button>
+        <button class="tab" id="tab-param" onclick="setTab('param')">Linear Power vs Centerline Temp.</button>
+      </div>
+      <canvas id="cv-profile" width="800" height="240"></canvas>
+    </div>
+  </div>
+</div>
+
+<footer>
+  SFR Fuel Temperature Calculator &nbsp;·&nbsp;
+  Model: Analytical solution — cylindrical heat conduction (Fourier's Law) &nbsp;·&nbsp;
+  <a href="https://github.com" target="_blank">Deploy via GitHub Pages</a>
+</footer>
+
+<script>
+// ═══════════════════════════════════════════════════
+// Material properties database
+// ═══════════════════════════════════════════════════
+const MAT = {
+  cool: {
+    Na:  { h: 50000, label: 'Na (SFR)',   col: '#3B9EFF' },
+    H2O: { h: 30000, label: 'H₂O (LWR)', col: '#00C9A7' },
+    He:  { h:  3000, label: 'He (HTGR)', col: '#A78BFA' },
+  },
+  clad: {
+    SS:  { k: 20, label: 'SS316' },
+    Zr:  { k: 17, label: 'Zircaloy' },
+    HT9: { k: 28, label: 'HT9' },
+  },
+  bond: {
+    He: { k: 0.25, label: 'He-Bond' },
+    Na: { k: 62.0, label: 'Na-Bond' },
+  },
+  fuel: {
+    MOX:   { k: 2.5,  T_melt: 2750, label: 'MOX',  r_f: 3.0e-3, r_ci: 3.1e-3, r_co: 3.7e-3 },
+    Metal: { k: 15.0, T_melt: 1200, label: 'Metal', r_f: 2.5e-3, r_ci: 2.6e-3, r_co: 3.2e-3 },
+    UO2:   { k: 3.0,  T_melt: 2800, label: 'UO₂',  r_f: 4.1e-3, r_ci: 4.2e-3, r_co: 4.75e-3 },
+  },
+};
+
+// ═══════════════════════════════════════════════════
+// Temperature calculation
+// ═══════════════════════════════════════════════════
+function compute(coolKey, cladKey, bondKey, fuelKey, q_Wcm, T_cool) {
+  const q   = q_Wcm * 100;
+  const f   = MAT.fuel[fuelKey];
+  const h_c = MAT.cool[coolKey].h;
+  const k_cl= MAT.clad[cladKey].k;
+  const k_b = MAT.bond[bondKey].k;
+  const k_f = f.k;
+
+  const dT_conv = q / (2*Math.PI * f.r_co * h_c);
+  const dT_clad = q * Math.log(f.r_co/f.r_ci) / (2*Math.PI * k_cl);
+  const r_m     = (f.r_ci + f.r_f) / 2;
+  const dT_bond = q * (f.r_ci - f.r_f) / (2*Math.PI * r_m * k_b);
+  const dT_fuel = q / (4*Math.PI * k_f);
+
+  const T_co = T_cool + dT_conv;
+  const T_ci = T_co   + dT_clad;
+  const T_fs = T_ci   + dT_bond;
+  const T_fc = T_fs   + dT_fuel;
+
+  return { T_cool, T_co, T_ci, T_fs, T_fc,
+           dT_conv, dT_clad, dT_bond, dT_fuel,
+           r_f: f.r_f, r_ci: f.r_ci, r_co: f.r_co,
+           T_melt: f.T_melt };
+}
+
+function tempAt(r, res, bondKey, fuelKey, q_Wcm) {
+  const q   = q_Wcm * 100;
+  const k_f = MAT.fuel[fuelKey].k;
+  const k_b = MAT.bond[bondKey].k;
+  if (r > res.r_co * 2.2) return res.T_cool;
+  if (r > res.r_co) {
+    const frac = Math.min((r - res.r_co)/(res.r_co*0.5), 1);
+    return res.T_co + (res.T_cool - res.T_co) * frac;
+  }
+  if (r >= res.r_ci) return res.T_co + (res.T_ci-res.T_co)*Math.log(res.r_co/r)/Math.log(res.r_co/res.r_ci);
+  if (r >= res.r_f)  return res.T_ci + (res.T_fs-res.T_ci)*(res.r_ci-r)/(res.r_ci-res.r_f);
+  return res.T_fs + (res.T_fc-res.T_fs)*(1 - (r/res.r_f)**2);
+}
+
+// ═══════════════════════════════════════════════════
+// Color map: blue→yellow→red
+// ═══════════════════════════════════════════════════
+function heatColor(T, Tmin, Tmax) {
+  const stops = [
+    [0.00,[21,101,192]],[0.15,[30,136,229]],[0.30,[66,165,245]],
+    [0.45,[128,222,234]],[0.60,[255,238,88]],[0.72,[255,160,0]],
+    [0.84,[244,81,30]],[0.93,[183,28,28]],[1.00,[74,0,0]]
+  ];
+  const t = Math.max(0, Math.min(1, (T-Tmin)/(Tmax-Tmin)));
+  let lo = stops[0], hi = stops[stops.length-1];
+  for (let i=0; i<stops.length-1; i++) {
+    if (t >= stops[i][0] && t <= stops[i+1][0]) { lo=stops[i]; hi=stops[i+1]; break; }
+  }
+  const f = (lo[0]===hi[0]) ? 0 : (t-lo[0])/(hi[0]-lo[0]);
+  const r=Math.round(lo[1][0]+(hi[1][0]-lo[1][0])*f);
+  const g=Math.round(lo[1][1]+(hi[1][1]-lo[1][1])*f);
+  const b=Math.round(lo[1][2]+(hi[1][2]-lo[1][2])*f);
+  return [r,g,b];
+}
+
+// ═══════════════════════════════════════════════════
+// Draw cross-section
+// ═══════════════════════════════════════════════════
+function drawCross(res, bondKey, fuelKey, q_Wcm, coolKey) {
+  const cv  = document.getElementById('cv-cross');
+  const ctx = cv.getContext('2d');
+  const W=cv.width, H=cv.height;
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle = '#0F1923';
+  ctx.fillRect(0,0,W,H);
+
+  const CBAR = 52, GAP = 12, LABELS_L = 90;
+  const drawW = W - LABELS_L - GAP - CBAR - GAP;
+  const cx = LABELS_L + drawW/2, cy = H/2;
+  const Tmin = res.T_cool - 20, Tmax = res.T_fc * 1.06;
+  const R_max = res.r_co * 2.3;
+  const SC = (drawW/2) / R_max;
+
+  // Render pixel-level temperature map
+  const imgData = ctx.createImageData(Math.round(drawW), H);
+  for (let px=0; px<Math.round(drawW); px++) {
+    for (let py=0; py<H; py++) {
+      const dx=(px-(drawW/2))/SC, dy=(py-cy)/SC;
+      const r=Math.sqrt(dx*dx+dy*dy);
+      if (r > R_max) continue;
+      const T = tempAt(r, res, bondKey, fuelKey, q_Wcm);
+      const [rr,gg,bb] = heatColor(T, Tmin, Tmax);
+      const idx = (py*Math.round(drawW)+px)*4;
+      imgData.data[idx]=rr; imgData.data[idx+1]=gg; imgData.data[idx+2]=bb; imgData.data[idx+3]=255;
+    }
+  }
+  ctx.putImageData(imgData, LABELS_L, 0);
+
+  // Boundary circles
+  const circle=(r,col,lw,dash)=>{
+    ctx.beginPath(); ctx.arc(cx,cy,r*SC,0,2*Math.PI);
+    ctx.strokeStyle=col; ctx.lineWidth=lw; ctx.setLineDash(dash||[]);
+    ctx.stroke(); ctx.setLineDash([]);
+  };
+  circle(res.r_f,  'rgba(255,255,255,0.5)', 1.2, [4,3]);
+  circle(res.r_ci, 'rgba(200,200,200,0.6)', 1.5);
+  circle(res.r_co, 'rgba(255,255,255,0.85)',2.5);
+
+  // Temperature badges
+  const badge=(T,x,y,fs)=>{
+    const txt = `${Math.round(T)}°C`;
+    ctx.font = `bold ${fs||12}px 'Segoe UI',sans-serif`;
+    const tw = ctx.measureText(txt).width+14;
+    ctx.fillStyle='rgba(0,0,0,0.65)';
+    const bx=x-tw/2,by=y-10,br=5;ctx.beginPath();ctx.moveTo(bx+br,by);ctx.lineTo(bx+tw-br,by);ctx.arcTo(bx+tw,by,bx+tw,by+br,br);ctx.lineTo(bx+tw,by+20-br);ctx.arcTo(bx+tw,by+20,bx+tw-br,by+20,br);ctx.lineTo(bx+br,by+20);ctx.arcTo(bx,by+20,bx,by+20-br,br);ctx.lineTo(bx,by+br);ctx.arcTo(bx,by,bx+br,by,br);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#fff'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText(txt,x,y);
+  };
+  badge(res.T_fc, cx, cy, 14);
+  badge((res.T_fs+res.T_ci)/2, cx+(res.r_f+res.r_ci)/2*SC, cy-4);
+  badge((res.T_ci+res.T_co)/2, cx+(res.r_ci+res.r_co)/2*SC, cy-4);
+  badge(res.T_cool, cx+R_max*SC*0.72, cy);
+
+  // Layer labels (left side)
+  const layers=[
+    [0, res.r_f, 'Fuel', '#FF9A9A'],
+    [res.r_f, res.r_ci, 'Bond', '#FFD580'],
+    [res.r_ci, res.r_co, 'Cladding', '#A8C8A8'],
+    [res.r_co, R_max, 'Coolant', MAT.cool[coolKey].col],
+  ];
+  layers.forEach(([r0,r1,lbl,col])=>{
+    const ym = cy - (r0+r1)/2*SC;
+    ctx.font='bold 11px "Segoe UI",sans-serif';
+    ctx.fillStyle=col; ctx.textAlign='right'; ctx.textBaseline='middle';
+    ctx.fillText(lbl, LABELS_L-6, ym);
+    ctx.beginPath(); ctx.moveTo(LABELS_L-3,ym); ctx.lineTo(cx-r1*SC,cy-(r0+r1)/2*SC/((r0+r1)/2)*((r0+r1)/2));
+    // leader line
+    ctx.moveTo(LABELS_L-3,ym); ctx.lineTo(cx-(r0+r1)/2*SC*0.92,ym);
+    ctx.strokeStyle=col+'88'; ctx.lineWidth=0.7; ctx.stroke();
+  });
+
+  // Color bar
+  const X0 = LABELS_L+drawW+GAP, Y0=14, BH=H-28;
+  const grad=ctx.createLinearGradient(0,Y0,0,Y0+BH);
+  [[0,'rgb(74,0,0)'],[0.07,'rgb(183,28,28)'],[0.16,'rgb(244,81,30)'],
+   [0.28,'rgb(255,160,0)'],[0.40,'rgb(255,238,88)'],[0.55,'rgb(128,222,234)'],
+   [0.70,'rgb(66,165,245)'],[0.85,'rgb(30,136,229)'],[1,'rgb(21,101,192)']
+  ].forEach(([t,c])=>grad.addColorStop(t,c));
+  ctx.fillStyle=grad; ctx.fillRect(X0,Y0,20,BH);
+  ctx.strokeStyle='rgba(255,255,255,0.15)'; ctx.lineWidth=0.5; ctx.setLineDash([]);
+  ctx.strokeRect(X0,Y0,20,BH);
+  ctx.font='10px "Segoe UI",sans-serif'; ctx.fillStyle='#7A9BB5'; ctx.textAlign='left';
+  [0,.25,.5,.75,1].forEach(t=>{
+    const T=Tmax-(Tmax-Tmin)*t;
+    ctx.fillText(`${Math.round(T)}°C`, X0+24, Y0+t*BH+4);
+  });
+}
+
+// ═══════════════════════════════════════════════════
+// Radial temperature profile curve
+// ═══════════════════════════════════════════════════
+function drawRadial(res, bondKey, fuelKey, q_Wcm, coolKey) {
+  const cv=document.getElementById('cv-profile');
+  const ctx=cv.getContext('2d');
+  const W=cv.width, H=cv.height;
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle='#0F1923'; ctx.fillRect(0,0,W,H);
+
+  const ML=60,MR=20,MT=18,MB=38;
+  const pW=W-ML-MR, pH=H-MT-MB;
+  const R_max=res.r_co*2.3;
+  const N=500;
+  const rs=Array.from({length:N},(_,i)=>i/(N-1)*R_max);
+  const Ts=rs.map(r=>tempAt(r,res,bondKey,fuelKey,q_Wcm));
+  const Tmin=res.T_cool-40, Tmax=res.T_fc*1.06;
+
+  const toX=r=>ML+r/R_max*pW;
+  const toY=T=>MT+pH-(T-Tmin)/(Tmax-Tmin)*pH;
+
+  // Zone backgrounds
+  const zones=[
+    [0,res.r_f,'rgba(255,107,107,0.07)'],
+    [res.r_f,res.r_ci,'rgba(255,179,71,0.10)'],
+    [res.r_ci,res.r_co,'rgba(122,155,181,0.09)'],
+    [res.r_co,R_max,'rgba(59,158,255,0.07)'],
+  ];
+  zones.forEach(([r0,r1,col])=>{
+    ctx.fillStyle=col;
+    ctx.fillRect(toX(r0),MT,toX(r1)-toX(r0),pH);
+  });
+
+  // Grid lines
+  ctx.strokeStyle='rgba(255,255,255,0.06)'; ctx.lineWidth=0.5; ctx.setLineDash([4,4]);
+  for(let i=0;i<=4;i++){
+    const y=MT+i*pH/4;
+    ctx.beginPath();ctx.moveTo(ML,y);ctx.lineTo(ML+pW,y);ctx.stroke();
+  }
+  ctx.setLineDash([]);
+
+  // Y-axis ticks
+  ctx.font='11px "Segoe UI",sans-serif'; ctx.fillStyle='#7A9BB5'; ctx.textAlign='right';
+  for(let i=0;i<=4;i++){
+    const T=Tmax-(Tmax-Tmin)*i/4;
+    ctx.fillText(`${Math.round(T)}`, ML-6, MT+i*pH/4+4);
+  }
+
+  // Boundary vertical lines
+  [res.r_f,res.r_ci,res.r_co].forEach(r=>{
+    ctx.beginPath();ctx.moveTo(toX(r),MT);ctx.lineTo(toX(r),MT+pH);
+    ctx.strokeStyle='rgba(255,255,255,0.15)';ctx.lineWidth=1;ctx.setLineDash([3,3]);
+    ctx.stroke();ctx.setLineDash([]);
+  });
+
+  // Temperature curve
+  ctx.beginPath();
+  rs.forEach((r,i)=>{
+    const x=toX(r),y=toY(Ts[i]);
+    i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
+  });
+  ctx.strokeStyle=MAT.cool[coolKey].col; ctx.lineWidth=2.8;
+  ctx.shadowColor=MAT.cool[coolKey].col; ctx.shadowBlur=8;
+  ctx.stroke(); ctx.shadowBlur=0;
+
+  // Point markers
+  const pts=[
+    [0,res.T_fc,'#FF6B6B'],
+    [res.r_f,res.T_fs,'#FFB347'],
+    [res.r_ci,res.T_ci,'#AAB8C2'],
+    [res.r_co,res.T_co,'#90CAF9'],
+  ];
+  pts.forEach(([r,T,col])=>{
+    ctx.beginPath();ctx.arc(toX(r),toY(T),5,0,2*Math.PI);
+    ctx.fillStyle=col;ctx.fill();
+  });
+
+  // Axis border
+  ctx.strokeStyle='rgba(255,255,255,0.1)';ctx.lineWidth=0.5;
+  ctx.strokeRect(ML,MT,pW,pH);
+
+  // Layer labels (bottom)
+  ctx.font='11px "Segoe UI",sans-serif'; ctx.textAlign='center';
+  [
+    [(res.r_f)/2,'Fuel','#FF9A9A'],
+    [(res.r_f+res.r_ci)/2,'Bond','#FFD580'],
+    [(res.r_ci+res.r_co)/2,'Cladding','#A8C8A8'],
+    [(res.r_co+R_max)/2,'Coolant',MAT.cool[coolKey].col],
+  ].forEach(([r,lbl,col])=>{
+    ctx.fillStyle=col;
+    ctx.fillText(lbl, toX(r), MT+pH+16);
+  });
+
+  // Axis titles
+  ctx.fillStyle='#7A9BB5'; ctx.font='11px "Segoe UI",sans-serif';
+  ctx.textAlign='center';
+  ctx.fillText('Radial Position [mm]', ML+pW/2, H-4);
+  ctx.save(); ctx.translate(14,MT+pH/2); ctx.rotate(-Math.PI/2);
+  ctx.fillText('Temperature [°C]',0,0); ctx.restore();
+}
+
+// ═══════════════════════════════════════════════════
+// Parameter study: Linear Power vs Centerline Temp.
+// ═══════════════════════════════════════════════════
+function drawParam(coolKey, cladKey, bondKey, fuelKey, T_cool) {
+  const cv=document.getElementById('cv-profile');
+  const ctx=cv.getContext('2d');
+  const W=cv.width, H=cv.height;
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle='#0F1923'; ctx.fillRect(0,0,W,H);
+
+  const ML=60,MR=20,MT=18,MB=38;
+  const pW=W-ML-MR, pH=H-MT-MB;
+  const qs=Array.from({length:100},(_,i)=>20+i*(500-20)/99);
+  const Tcs=qs.map(q=>compute(coolKey,cladKey,bondKey,fuelKey,q,T_cool).T_fc);
+  const Tmin=T_cool-20, Tmax=Math.max(...Tcs)*1.05;
+  const Tmelt=MAT.fuel[fuelKey].T_melt;
+
+  const toX=q=>ML+(q-20)/(500-20)*pW;
+  const toY=T=>MT+pH-(T-Tmin)/(Tmax-Tmin)*pH;
+
+  // Melt risk zone
+  if(Tmelt<=Tmax){
+    ctx.fillStyle='rgba(255,107,107,0.07)';
+    ctx.fillRect(ML, toY(Math.min(Tmelt,Tmax)), pW, MT+pH-toY(Math.min(Tmelt,Tmax)));
+  }
+
+  // Grid lines
+  ctx.strokeStyle='rgba(255,255,255,0.06)';ctx.lineWidth=0.5;ctx.setLineDash([4,4]);
+  for(let i=0;i<=4;i++){
+    const y=MT+i*pH/4;
+    ctx.beginPath();ctx.moveTo(ML,y);ctx.lineTo(ML+pW,y);ctx.stroke();
+  }
+  ctx.setLineDash([]);
+
+  // Y-axis ticks
+  ctx.font='11px "Segoe UI",sans-serif';ctx.fillStyle='#7A9BB5';ctx.textAlign='right';
+  for(let i=0;i<=4;i++){
+    const T=Tmax-(Tmax-Tmin)*i/4;
+    ctx.fillText(`${Math.round(T)}`,ML-6,MT+i*pH/4+4);
+  }
+  // X-axis ticks
+  ctx.textAlign='center';
+  [100,200,300,400,500].forEach(q=>{
+    ctx.fillText(`${q}`,toX(q),MT+pH+16);
+  });
+
+  // Melting point horizontal line
+  if(Tmelt>=Tmin && Tmelt<=Tmax){
+    ctx.beginPath();ctx.moveTo(ML,toY(Tmelt));ctx.lineTo(ML+pW,toY(Tmelt));
+    ctx.strokeStyle='rgba(255,107,107,0.6)';ctx.lineWidth=1.5;ctx.setLineDash([6,4]);
+    ctx.stroke();ctx.setLineDash([]);
+    ctx.font='bold 11px "Segoe UI",sans-serif';ctx.fillStyle='#FF6B6B';
+    ctx.textAlign='left';
+    ctx.fillText(`Melting pt. ${Tmelt}°C`,ML+4,toY(Tmelt)-6);
+  }
+
+  // Current linear power vertical line
+  const curQ=parseInt(document.getElementById('sl-q').value);
+  ctx.beginPath();ctx.moveTo(toX(curQ),MT);ctx.lineTo(toX(curQ),MT+pH);
+  ctx.strokeStyle='rgba(255,255,255,0.25)';ctx.lineWidth=1;ctx.setLineDash([3,3]);
+  ctx.stroke();ctx.setLineDash([]);
+
+  // Curve
+  ctx.beginPath();
+  qs.forEach((q,i)=>{
+    const x=toX(q),y=toY(Tcs[i]);
+    i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
+  });
+  ctx.strokeStyle=MAT.cool[coolKey].col;ctx.lineWidth=2.8;
+  ctx.shadowColor=MAT.cool[coolKey].col;ctx.shadowBlur=8;
+  ctx.stroke();ctx.shadowBlur=0;
+
+  // Current operating point marker
+  const curTc=compute(coolKey,cladKey,bondKey,fuelKey,curQ,T_cool).T_fc;
+  ctx.beginPath();ctx.arc(toX(curQ),toY(curTc),6,0,2*Math.PI);
+  ctx.fillStyle='#fff';ctx.fill();
+  ctx.font='bold 11px "Segoe UI",sans-serif';ctx.fillStyle='#fff';
+  ctx.textAlign='left';
+  ctx.fillText(`${Math.round(curTc)}°C`,toX(curQ)+9,toY(curTc)+4);
+
+  ctx.strokeStyle='rgba(255,255,255,0.1)';ctx.lineWidth=0.5;
+  ctx.strokeRect(ML,MT,pW,pH);
+
+  ctx.fillStyle='#7A9BB5';ctx.font='11px "Segoe UI",sans-serif';ctx.textAlign='center';
+  ctx.fillText('Linear Power [W/cm]',ML+pW/2,H-4);
+  ctx.save();ctx.translate(14,MT+pH/2);ctx.rotate(-Math.PI/2);
+  ctx.fillText('Fuel Centerline Temp. [°C]',0,0);ctx.restore();
+}
+
+// ═══════════════════════════════════════════════════
+// Tab switching
+// ═══════════════════════════════════════════════════
+let currentTab='radial';
+function setTab(tab){
+  currentTab=tab;
+  document.getElementById('tab-radial').classList.toggle('active',tab==='radial');
+  document.getElementById('tab-param').classList.toggle('active',tab==='param');
+  renderCharts();
+}
+
+function renderCharts(){
+  const cool=document.getElementById('sel-cool').value;
+  const clad=document.getElementById('sel-clad').value;
+  const bond=document.getElementById('sel-bond').value;
+  const fuel=document.getElementById('sel-fuel').value;
+  const q=parseInt(document.getElementById('sl-q').value);
+  const T=parseInt(document.getElementById('sl-t').value);
+  const res=compute(cool,clad,bond,fuel,q,T);
+  drawCross(res,bond,fuel,q,cool);
+  if(currentTab==='radial') drawRadial(res,bond,fuel,q,cool);
+  else drawParam(cool,clad,bond,fuel,T);
+}
+
+// ═══════════════════════════════════════════════════
+// Main update function
+// ═══════════════════════════════════════════════════
+function update(){
+  const cool=document.getElementById('sel-cool').value;
+  const clad=document.getElementById('sel-clad').value;
+  const bond=document.getElementById('sel-bond').value;
+  const fuel=document.getElementById('sel-fuel').value;
+  const q=parseInt(document.getElementById('sl-q').value);
+  const T=parseInt(document.getElementById('sl-t').value);
+  document.getElementById('out-q').textContent=q;
+  document.getElementById('out-t').textContent=T;
+
+  const res=compute(cool,clad,bond,fuel,q,T);
+  document.getElementById('r-cool').textContent=`${Math.round(res.T_cool)} °C`;
+  document.getElementById('r-co').textContent  =`${Math.round(res.T_co)} °C`;
+  document.getElementById('r-ci').textContent  =`${Math.round(res.T_ci)} °C`;
+  document.getElementById('r-fs').textContent  =`${Math.round(res.T_fs)} °C`;
+  document.getElementById('r-fc').textContent  =`${Math.round(res.T_fc)} °C`;
+
+  const over=res.T_fc>res.T_melt;
+  const warn=document.getElementById('warn');
+  warn.classList.toggle('show',over);
+  if(over) warn.textContent=`⚠ Fuel melting point exceeded! (Melting point: ${res.T_melt}°C, Current: ${Math.round(res.T_fc)}°C)`;
+
+  // ΔT bars
+  const total=res.dT_conv+res.dT_clad+res.dT_bond+res.dT_fuel;
+  const fmt=v=>`+${Math.round(v)}°C`;
+  const pct=v=>Math.round(v/total*100)+'%';
+  document.getElementById('dt-conv').textContent=fmt(res.dT_conv);
+  document.getElementById('dt-clad').textContent=fmt(res.dT_clad);
+  document.getElementById('dt-bond').textContent=fmt(res.dT_bond);
+  document.getElementById('dt-fuel').textContent=fmt(res.dT_fuel);
+  document.getElementById('bar-conv').style.width=pct(res.dT_conv);
+  document.getElementById('bar-clad').style.width=pct(res.dT_clad);
+  document.getElementById('bar-bond').style.width=pct(res.dT_bond);
+  document.getElementById('bar-fuel').style.width=pct(res.dT_fuel);
+
+  renderCharts();
+}
+
+// Event listeners
+['sel-cool','sel-clad','sel-bond','sel-fuel'].forEach(id=>{
+  document.getElementById(id).addEventListener('change',update);
+});
+['sl-q','sl-t'].forEach(id=>{
+  document.getElementById(id).addEventListener('input',update);
+});
+
+// Initial render
+update();
+</script>
+</body>
+</html>
